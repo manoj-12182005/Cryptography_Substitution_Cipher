@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Substitution Cipher EXERCISE I</title>
+<style>
+body{
+    font-family:"Segoe UI",Arial;
+    background:#f1f5f9;
+    margin:0;
+    font-size:18px;
+}
+/* ===== Welcome Overlay ===== */
+#welcome{
+    position:fixed;
+    top:0; left:0;
+    width:100vw; height:100vh;
+    background:#1e3a8a;
+    color:white;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:48px;
+    font-weight:800;
+    z-index:9999;
+}
+/* ===== Main container ===== */
+.container{
+    max-width:1000px;
+    margin:auto;
+    background:#fff;
+    padding:30px;
+    border-radius:14px;
+    box-shadow:0 12px 35px rgba(0,0,0,.08);
+    display:none;
+}
+h2{text-align:center;font-size:30px}
+.section{margin-bottom:25px}
+.radio-group{display:flex;gap:40px;font-size:20px;font-weight:600}
+textarea,input{
+    width:100%;
+    padding:15px;
+    font-size:18px;
+    border-radius:10px;
+    border:1px solid #cbd5e1;
+    margin-top:8px;
+}
+textarea{resize:none;height:95px}
+input[readonly]{background:#e5e7eb}
+button{
+    padding:14px 26px;
+    font-size:18px;
+    border:none;
+    border-radius:10px;
+    background:#2563eb;
+    color:white;
+    font-weight:600;
+    cursor:pointer;
+    margin-right:12px;
+}
+button:disabled{background:#94a3b8}
+.steps-title{
+    font-size:22px;
+    font-weight:700;
+    color:#1e3a8a;
+    margin-top:30px;
+}
+.badge{
+    display:inline-block;
+    background:#2563eb;
+    color:white;
+    padding:6px 14px;
+    border-radius:20px;
+    font-family:Consolas;
+    margin:12px 0;
+}
+.steps{
+    background:#f8fafc;
+    border-left:6px solid #2563eb;
+    padding:18px;
+    border-radius:10px;
+    font-family:Consolas;
+    max-height:300px;
+    overflow:auto;
+    white-space:pre-wrap;
+}
+.hidden{display:none}
+
+/* ===== Cyber Animation ===== */
+.cyber{
+    position:fixed;
+    bottom:30px;
+    right:30px;
+    width:100px;height:100px;
+    border-radius:50%;
+    background:rgba(37,99,235,.1);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 30px rgba(37,99,235,.6);
+    animation:float 3s ease-in-out infinite;
+    transition:.7s ease;z-index:1000;
+}
+.cyber img{width:60px;animation:spin 8s linear infinite}
+.cyber.full{
+    width:100vw;height:100vh;bottom:0;right:0;
+    border-radius:0;animation:none;
+    background:radial-gradient(circle,#1e3a8a,#020617);
+}
+.cyber.encrypt{box-shadow:0 0 80px #2563eb}
+.cyber.decrypt{box-shadow:0 0 80px #dc2626;background:radial-gradient(circle,#7f1d1d,#020617)}
+.cyber.reset{box-shadow:0 0 80px #16a34a;background:radial-gradient(circle,#16a34a,#064e3b)}
+.cyber-text{
+    position:absolute;bottom:18%;
+    font-size:42px;font-weight:800;letter-spacing:4px;
+    color:white;text-shadow:0 0 20px cyan;
+    opacity:0;transition:.5s;
+}
+.cyber.full .cyber-text{opacity:1}
+@keyframes float{50%{transform:translateY(-12px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+
+<body>
+
+<div id="welcome">Welcome</div>
+
+<div class="container" id="mainContainer">
+<h2>Substitution Cipher EXERCISE I</h2>
+
+<div class="section radio-group">
+    <label><input type="radio" name="cipher" value="shift" onclick="enableMode()"> Shift</label>
+    <label><input type="radio" name="cipher" value="vigenere" onclick="enableMode()"> Vigenère</label>
+    <label><input type="radio" name="cipher" value="hill" onclick="enableMode()"> Hill Cipher</label>
+</div>
+
+<div class="section radio-group">
+    <label><input type="radio" name="mode" value="plain" disabled onclick="setupInput()"> Plain Text</label>
+    <label><input type="radio" name="mode" value="cipher" disabled onclick="setupInput()"> Cipher Text</label>
+</div>
+
+<div id="inputSection" class="section hidden">
+    <div id="hillSize" class="hidden">
+        <label>Matrix Size (n)</label>
+        <input id="size" type="number" min="2" value="2">
+    </div>
+
+    <label>Input Text</label>
+    <textarea id="inputText"></textarea>
+
+    <label>Key</label>
+    <textarea id="key"></textarea>
+
+    <label>Output Text</label>
+    <input id="outputText" readonly><br><br>
+
+    <button id="encryptBtn" onclick="animateProcess('encrypt')" disabled>Encrypt</button>
+    <button id="decryptBtn" onclick="animateProcess('decrypt')" disabled>Decrypt</button>
+    <button onclick="animateProcess('reset')">Reset</button>
+</div>
+
+<div class="steps-title">Intermediate Steps</div>
+<div id="formula" class="badge">Select Cipher</div>
+<div class="steps" id="steps"></div>
+</div>
+
+<div class="cyber" id="cyber">
+    <img src="https://cdn-icons-png.flaticon.com/512/2092/2092663.png">
+    <div class="cyber-text" id="cyberText"></div>
+</div>
+<script>
+window.onload=()=>{
+    setTimeout(()=>{
+        welcome.style.display="none";
+        mainContainer.style.display="block";
+    },2000);
+};
+
+const ip=inputText, op=outputText, k=key, s=steps, f=formula;
+const c=cyber, t=cyberText, inputSection=document.getElementById("inputSection");
+const encryptBtn=document.getElementById("encryptBtn"),
+      decryptBtn=document.getElementById("decryptBtn");
+
+function enableMode(){
+    document.querySelectorAll('input[name="mode"]').forEach(r=>r.disabled=false);
+}
+
+function setupInput(){
+    inputSection.classList.remove("hidden");
+    let cipher=document.querySelector('input[name="cipher"]:checked').value;
+    let mode=document.querySelector('input[name="mode"]:checked').value;
+
+    encryptBtn.disabled=mode!=="plain";
+    decryptBtn.disabled=mode!=="cipher";
+
+    document.getElementById("hillSize").classList.toggle("hidden",cipher!=="hill");
+
+    if(cipher==="shift"){
+        f.textContent="E(x)=(x+k) mod 26 , D(x)=(x-k) mod 26";
+        ip.placeholder = mode==="plain" ? "Enter Plain Text" : "Enter Cipher Text";
+        k.placeholder  = "Enter Numeric Key.....";
+    }
+    else if(cipher==="vigenere"){
+        f.textContent="Ci=(Pi+Ki) mod 26 , Pi=(Ci-Ki) mod 26";
+        ip.placeholder = mode==="plain" ? "Enter Plain Text" : "Enter Cipher Text";
+        k.placeholder  = "Enter a String.....";
+    }
+    else{
+        f.textContent="C = K·P mod 26 , P = K⁻¹·C mod 26";
+        ip.placeholder = mode==="plain"
+            ? "Plain Text (A–Z only)"
+            : "Cipher Text (A–Z only)";
+        k.placeholder =
+"Matrix (row-wise).....";
+    }
+}
+
+function validateInputs(){
+    if(ip.value.trim()===""||k.value.trim()==="") return alert("Input & Key required"),false;
+    return true;
+}
+
+
+function animateProcess(type){
+    if(type!=="reset" && !validateInputs()) return;
+
+    c.classList.add("full",type);
+    t.textContent=type.toUpperCase()+"ING";
+
+    setTimeout(()=>{
+        c.classList.remove("full",type);
+        if(type==="reset") resetAll();
+        else process(type);
+    },1200);
+}
+
+
+function process(type){
+    let cipher=document.querySelector('input[name="cipher"]:checked').value;
+    if(cipher==="shift") shift(type);
+    else if(cipher==="vigenere") vigenere(type);
+    else hill(type);
+}
+
+/* ================= SHIFT ================= */
+function shift(m){
+    let r="",log="",kk=parseInt(k.value);
+    log += `Key = ${kk}\n\n`;
+
+    for(let ch of ip.value.toUpperCase()){
+        if(/[A-Z]/.test(ch)){
+            let p=ch.charCodeAt(0)-65;
+            let n=m==="encrypt"?(p+kk)%26:(p-kk+26)%26;
+            r+=String.fromCharCode(n+65);
+
+            log += `${ch} → ${p}\n`;
+            log += `${m==="encrypt"?"(P + K)":"(P - K)"} mod 26 = ${n}\n`;
+            log += `Result → ${String.fromCharCode(n+65)}\n\n`;
+        }else r+=ch;
+    }
+    op.value=r; s.textContent=log;
+}
+
+
+/* ================= VIGENERE ================= */
+function vigenere(m){
+    let r="",log="",j=0,kk=k.value.toUpperCase();
+    log += `Key = ${kk}\n\n`;
+
+    for(let ch of ip.value.toUpperCase()){
+        if(/[A-Z]/.test(ch)){
+            let p=ch.charCodeAt(0)-65;
+            let kx=kk.charCodeAt(j%kk.length)-65;
+            let n=m==="encrypt"?(p+kx)%26:(p-kx+26)%26;
+            r+=String.fromCharCode(n+65); j++;
+
+            log += `P = ${ch} (${p}), K = ${kk[j-1]} (${kx})\n`;
+            log += `${m==="encrypt"?"(P + K)":"(P - K)"} mod 26 = ${n}\n`;
+            log += `Result → ${String.fromCharCode(n+65)}\n\n`;
+        }else r+=ch;
+    }
+    op.value=r; s.textContent=log;
+}
+
+/* ================= HILL ================= */
+const mod=(x,m)=>((x%m)+m)%m;
+/* ===== GENERAL MATRIX UTILITIES ===== */
+
+// Get minor matrix
+function minor(M, r, c){
+    return M
+        .filter((_,i)=>i!==r)
+        .map(row => row.filter((_,j)=>j!==c));
+}
+
+// Determinant (recursive)
+function determinant(M){
+    if(M.length === 1) return M[0][0];
+    if(M.length === 2)
+        return mod(M[0][0]*M[1][1] - M[0][1]*M[1][0],26);
+
+    let det = 0;
+    for(let c=0;c<M.length;c++){
+        det += ((c%2===0?1:-1) * M[0][c] * determinant(minor(M,0,c)));
+    }
+    return mod(det,26);
+}
+
+// Modular inverse
+function modInv(a){
+    for(let i=1;i<26;i++) if(mod(a*i,26)===1) return i;
+    return null;
+}
+
+// Cofactor matrix
+function cofactorMatrix(M){
+    return M.map((row,r)=>
+        row.map((_,c)=>{
+            let sign = ((r+c)%2===0)?1:-1;
+            return sign * determinant(minor(M,r,c));
+        })
+    );
+}
+
+// Transpose
+function transpose(M){
+    return M[0].map((_,i)=>M.map(row=>row[i]));
+}
+
+// Inverse matrix mod 26 (n×n)
+function inverseMatrix(M){
+    let det = determinant(M);
+    let invDet = modInv(det);
+    if(invDet===null) return null;
+
+    let adj = transpose(cofactorMatrix(M));
+
+    return adj.map(row =>
+        row.map(v => mod(v * invDet,26))
+    );
+}
+
+/* determinant (2x2) */
+function det2(M){
+    return mod(M[0][0]*M[1][1] - M[0][1]*M[1][0],26);
+}
+
+/* modular inverse */
+function modInv(a){
+    for(let i=1;i<26;i++) if((a*i)%26===1) return i;
+    return null;
+}
+
+/* inverse matrix (2x2) */
+function inverse2(M){
+    let d=det2(M);
+    let inv=modInv(d);
+    if(inv===null) return null;
+    return [
+        [ mod( M[1][1]*inv,26), mod(-M[0][1]*inv,26)],
+        [ mod(-M[1][0]*inv,26), mod( M[0][0]*inv,26)]
+    ];
+}
+
+function hill(type){
+    if(type==="encrypt") hillEncrypt();
+    else hillDecrypt();
+}
+
+/* ----- HILL ENCRYPT ----- */
+function hillEncrypt(){
+    let n = parseInt(size.value);
+
+    let text = ip.value.toUpperCase().replace(/[^A-Z]/g,"");
+    while(text.length % n !== 0) text += "X";
+
+    // Normalize key matrix mod 26
+    let K = k.value.trim()
+        .split("\n")
+        .map(r => r.split(/\s+/).map(v => mod(Number(v),26)));
+
+    let res = "";
+    let log = "Key Matrix (K mod 26):\n" + JSON.stringify(K) + "\n\n";
+
+    for(let i=0;i<text.length;i+=n){
+        let block = text.substr(i,n);
+        let P = block.split("").map(c => c.charCodeAt(0) - 65);
+
+        // Matrix multiplication: C = K × P (mod 26)
+        let C = K.map(row =>
+            mod(row.reduce((sum,val,j)=> sum + val * P[j],0),26)
+        );
+
+        res += C.map(v => String.fromCharCode(v + 65)).join("");
+
+        log += `Plain Block: ${block}\n`;
+        log += `Vector P = ${P}\n`;
+        log += `C = K × P mod 26 = ${C}\n`;
+        log += `Cipher Block → ${C.map(v=>String.fromCharCode(v+65)).join("")}\n\n`;
+    }
+
+    op.value = res;
+    s.textContent = log;
+}
+
+/* ----- HILL DECRYPT (2x2) ----- */
+function hillDecrypt(){
+    let n = parseInt(size.value);
+
+    let text = ip.value.toUpperCase().replace(/[^A-Z]/g,"");
+    while(text.length % n !== 0) text += "X";
+
+    let K = k.value.trim()
+        .split("\n")
+        .map(r => r.split(/\s+/).map(Number));
+
+    let Kinv = inverseMatrix(K);
+    if(!Kinv) return alert("Key matrix is NOT invertible mod 26");
+
+    let res = "";
+    let log  = "Inverse Key Matrix (K⁻¹ mod 26):\n";
+    log += JSON.stringify(Kinv) + "\n\n";
+
+    for(let i=0;i<text.length;i+=n){
+        let block = text.substr(i,n);
+        let C = block.split("").map(c=>c.charCodeAt(0)-65);
+
+        let P = Kinv.map(row =>
+            mod(row.reduce((s,v,j)=>s + v*C[j],0),26)
+        );
+
+        res += P.map(v=>String.fromCharCode(v+65)).join("");
+
+        log += `Cipher Block: ${block}\n`;
+        log += `Vector C = ${C}\n`;
+        log += `P = K⁻¹ × C mod 26 = ${P}\n`;
+        log += `Plain Block → ${P.map(v=>String.fromCharCode(v+65)).join("")}\n\n`;
+    }
+
+    op.value = res;
+    s.textContent = log;
+}
+
+
+/* ================= RESET ================= */
+function resetAll(){
+    ip.value=op.value=k.value=s.textContent="";
+    f.textContent="Select Cipher";
+    document.querySelectorAll("input[type=radio]").forEach(r=>r.checked=false);
+    document.querySelectorAll("input[name=mode]").forEach(r=>r.disabled=true);
+    encryptBtn.disabled=decryptBtn.disabled=true;
+    inputSection.classList.add("hidden");
+}
+</script>
+
+</body>
+</html>
